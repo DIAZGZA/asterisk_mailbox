@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar con Asterisk Mailbox",
+        "description": "Introduce los datos de conexión de tu servidor asterisk_mbox_server.",
+        "data": {
+          "host": "Servidor / IP (Host)",
+          "port": "Puerto",
+          "password": "Contraseña"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Este servidor Asterisk ya está configurado."
+    }
+  }
+}
