@@ -11,6 +11,7 @@ from asterisk_mbox.commands import (
 )
 import voluptuous as vol
 
+from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
@@ -64,11 +65,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN] = await hass.async_add_executor_job(
         AsteriskData, hass, host, port, password, {}
     )
+
+    frontend.async_register_built_in_panel(
+        hass,
+        component_name="mailbox",
+        sidebar_title="Buzón Asterisk",
+        sidebar_icon="mdi:voicemail",
+        frontend_url_path="mailbox",
+        require_admin=False,
+    )
+
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    frontend.async_remove_panel(hass, "mailbox")
     hass.data.pop(DOMAIN, None)
     return True
 
