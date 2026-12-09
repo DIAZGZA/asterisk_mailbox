@@ -1,5 +1,6 @@
 """Support for Asterisk Voicemail interface."""
 
+from collections.abc import Callable
 import logging
 from typing import Any, cast
 
@@ -58,9 +59,9 @@ def setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Asterisk Voicemail from a config entry (UI)."""
-    host: str = entry.data[CONF_HOST]
-    port: int = entry.data[CONF_PORT]
-    password: str = entry.data[CONF_PASSWORD]
+    host: str = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
+    port: int = entry.options.get(CONF_PORT, entry.data[CONF_PORT])
+    password: str = entry.options.get(CONF_PASSWORD, entry.data[CONF_PASSWORD])
 
     hass.data[DOMAIN] = await hass.async_add_executor_job(
         AsteriskData, hass, host, port, password, {}
@@ -75,13 +76,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=False,
     )
 
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
 
+async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload config entry when options are updated."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
+    """Unload a config entry cleanly without requiring a restart."""
     frontend.async_remove_panel(hass, "mailbox")
-    hass.data.pop(DOMAIN, None)
+
+    data: AsteriskData | None = hass.data.pop(DOMAIN, None)
+    if data is not None:
+        await hass.async_add_executor_job(data.close)
+
     return True
 
 
@@ -101,11 +112,34 @@ class AsteriskData:
         self.config = config
         self.messages: list[dict[str, Any]] | None = None
         self.cdr: list[dict[str, Any]] | None = None
+        self._unsub_dispatchers: list[Callable[[], None]] = []
 
-        dispatcher_connect(self.hass, SIGNAL_MESSAGE_REQUEST, self._request_messages)
-        dispatcher_connect(self.hass, SIGNAL_CDR_REQUEST, self._request_cdr)
-        dispatcher_connect(self.hass, SIGNAL_DISCOVER_PLATFORM, self._discover_platform)
+        self._unsub_dispatchers.append(
+            dispatcher_connect(
+                self.hass, SIGNAL_MESSAGE_REQUEST, self._request_messages
+            )
+        )
+        self._unsub_dispatchers.append(
+            dispatcher_connect(self.hass, SIGNAL_CDR_REQUEST, self._request_cdr)
+        )
+        self._unsub_dispatchers.append(
+            dispatcher_connect(
+                self.hass, SIGNAL_DISCOVER_PLATFORM, self._discover_platform
+            )
+        )
         self.client = asteriskClient(host, port, password, self.handle_data)
+
+    def close(self) -> None:
+        """Disconnect signals and close socket connection."""
+        for unsub in self._unsub_dispatchers:
+            unsub()
+        self._unsub_dispatchers.clear()
+
+        if hasattr(self.client, "close"):
+            try:
+                self.client.close()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Error closing asterisk client: %s", err)
 
     @callback
     def _discover_platform(self, component: str) -> None:
