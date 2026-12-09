@@ -1,0 +1,13 @@
+alias: "Notificación de llamada entrante"
+description: "Envía una notificación al móvil con el número que ha realizado la llamada."
+trigger:
+  - platform: state
+    entity_id: sensor.llamada_entrante # Reemplaza con tu entidad de llamada
+    to: ringing
+action:
+  - service: notify.mobile_app_tu_dispositivo # Reemplaza con tu servicio de notificación
+    data:
+      title: "📞 Llamada entrante"
+      message: >-
+        Has recibido una llamada del número: {{ state_attr('sensor.llamada_entrante', 'phone_number') }}
+mode: single
