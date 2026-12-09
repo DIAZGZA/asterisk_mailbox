@@ -6,17 +6,18 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "frontend"
+    "frontend",
+    "lovelace"
   ],
-  "documentation": "https://github.com/DIAZGZA/asterisk_mailbox",
+  "documentation": "https://github.com",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/DIAZGZA/asterisk_mailbox/issues",
+  "issue_tracker": "https://github.com",
   "loggers": [
     "asterisk_mbox"
   ],
   "requirements": [
     "asterisk_mbox==0.5.0"
   ],
-  "version": "1.2.4"
+  "version": "1.2.5"
 }
 
