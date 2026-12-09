@@ -66,3 +66,8 @@ asterisk_mbox:
 1. Guarda el archivo `configuration.yaml`.
 2. Ve a **Herramientas para desarrolladores** > **YAML** y pulsa en **Verificar configuración** para asegurarte de que no hay errores de sintaxis.
 3. Reinicia Home Assistant para cargar la integración.
+---
+
+## Reconocimientos
+
+* Basado en el repositorio original de [@doucga](https://github.com/doucga/asterisk_mailbox) y en la integración heredada de Asterisk Voicemail para Home Assistant.
