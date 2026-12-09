@@ -11,12 +11,12 @@ from asterisk_mbox.commands import (
 )
 import voluptuous as vol
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import discovery
 import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.dispatcher import dispatcher_send, dispatcher_connect
-from homeassistant.helpers.issue_registry import IssueSeverity, create_issue
+from homeassistant.helpers.dispatcher import dispatcher_connect, dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,8 +26,8 @@ DOMAIN = "asterisk_mbox"
 SIGNAL_DISCOVER_PLATFORM = "asterisk_mbox.discover_platform"
 SIGNAL_MESSAGE_REQUEST = "asterisk_mbox.message_request"
 SIGNAL_MESSAGE_UPDATE = "asterisk_mbox.message_updated"
-SIGNAL_CDR_UPDATE = "asterisk_mbox.message_updated"
-SIGNAL_CDR_REQUEST = "asterisk_mbox.message_request"
+SIGNAL_CDR_UPDATE = "asterisk_mbox.cdr_updated"
+SIGNAL_CDR_REQUEST = "asterisk_mbox.cdr_request"
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -35,7 +35,7 @@ CONFIG_SCHEMA = vol.Schema(
             {
                 vol.Required(CONF_HOST): cv.string,
                 vol.Required(CONF_PASSWORD): cv.string,
-                vol.Required(CONF_PORT): cv.port,
+                vol.Required(CONF_PORT, default=12345): cv.port,
             }
         )
     },
@@ -44,15 +44,32 @@ CONFIG_SCHEMA = vol.Schema(
 
 
 def setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up for the Asterisk Voicemail box."""
+    """Set up for the Asterisk Voicemail box via configuration.yaml."""
+    if DOMAIN not in config:
+        return True
+
     conf: dict[str, Any] = config[DOMAIN]
+    hass.data[DOMAIN] = AsteriskData(
+        hass, conf[CONF_HOST], conf[CONF_PORT], conf[CONF_PASSWORD], config
+    )
+    return True
 
-    host: str = conf[CONF_HOST]
-    port: int = conf[CONF_PORT]
-    password: str = conf[CONF_PASSWORD]
 
-    hass.data[DOMAIN] = AsteriskData(hass, host, port, password, config)
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Asterisk Voicemail from a config entry (UI)."""
+    host: str = entry.data[CONF_HOST]
+    port: int = entry.data[CONF_PORT]
+    password: str = entry.data[CONF_PASSWORD]
 
+    hass.data[DOMAIN] = await hass.async_add_executor_job(
+        AsteriskData, hass, host, port, password, {}
+    )
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a config entry."""
+    hass.data.pop(DOMAIN, None)
     return True
 
 
@@ -68,7 +85,6 @@ class AsteriskData:
         config: dict[str, Any],
     ) -> None:
         """Init the Asterisk data object."""
-
         self.hass = hass
         self.config = config
         self.messages: list[dict[str, Any]] | None = None
@@ -77,7 +93,6 @@ class AsteriskData:
         dispatcher_connect(self.hass, SIGNAL_MESSAGE_REQUEST, self._request_messages)
         dispatcher_connect(self.hass, SIGNAL_CDR_REQUEST, self._request_cdr)
         dispatcher_connect(self.hass, SIGNAL_DISCOVER_PLATFORM, self._discover_platform)
-        # Only connect after signal connection to ensure we don't miss any
         self.client = asteriskClient(host, port, password, self.handle_data)
 
     @callback
@@ -94,7 +109,6 @@ class AsteriskData:
         self, command: int, msg: list[dict[str, Any]] | dict[str, Any]
     ) -> None:
         """Handle changes to the mailbox."""
-
         if command == CMD_MESSAGE_LIST:
             msg = cast(list[dict[str, Any]], msg)
             _LOGGER.debug("AsteriskVM sent updated message list: Len %d", len(msg))
