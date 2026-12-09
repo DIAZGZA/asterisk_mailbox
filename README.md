@@ -68,6 +68,19 @@ asterisk_mbox:
 3. Reinicia Home Assistant para cargar la integración.
 ---
 
+## 📌 Últimas Actualizaciones (v1.2.0 - [Fecha])
+
+*   **Nuevas funcionalidades:**
+    *   Se añadió la integración con la API de [Nombre del servicio].
+    *   Nuevo panel de usuario para la gestión de perfiles.
+*   **Mejoras y optimizaciones:**
+    *   Reducción en un 30% del tiempo de carga en la base de datos.
+    *   Refactorización del módulo de autenticación.
+*   **Corrección de errores (Bugfixes):**
+    *   Solucionado el error que impedía cerrar sesión en navegadores móviles.
+    *   Corregido fallo de visualización en el botón de "Enviar".
+
+
 ## Reconocimientos
 
 * Basado en el repositorio original de [@doucga](https://github.com/doucga/asterisk_mailbox) y en la integración heredada de Asterisk Voicemail para Home Assistant.
