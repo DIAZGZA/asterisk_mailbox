@@ -69,10 +69,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     frontend.async_register_built_in_panel(
         hass,
-        component_name="mailbox",
+        component_name="lovelace",
         sidebar_title="Buzón Asterisk",
         sidebar_icon="mdi:voicemail",
-        frontend_url_path="mailbox",
+        frontend_url_path="buzon-asterisk",
+        config={"mode": "storage"},
         require_admin=False,
     )
 
@@ -87,7 +88,7 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry cleanly without requiring a restart."""
-    frontend.async_remove_panel(hass, "mailbox")
+    frontend.async_remove_panel(hass, "buzon-asterisk")
 
     data: AsteriskData | None = hass.data.pop(DOMAIN, None)
     if data is not None:
