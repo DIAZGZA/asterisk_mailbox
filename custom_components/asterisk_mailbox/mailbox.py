@@ -8,10 +8,7 @@ from typing import Any
 
 from asterisk_mbox import ServerError
 
-# from homeassistant.components.mailbox import CONTENT_TYPE_MPEG, Mailbox, StreamError
-from ..mailbox import CONTENT_TYPE_MPEG, Mailbox
-
-
+from homeassistant.components.mailbox import CONTENT_TYPE_MPEG, Mailbox, StreamError
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
@@ -29,7 +26,7 @@ async def async_get_handler(
     config: ConfigType,
     discovery_info: DiscoveryInfoType | None = None,
 ) -> Mailbox:
-    """Set up the Asterix VM platform."""
+    """Set up the Asterisk VM platform."""
     return AsteriskMailbox(hass, ASTERISK_DOMAIN)
 
 
@@ -44,7 +41,7 @@ class AsteriskMailbox(Mailbox):
         )
 
     @callback
-    def _update_callback(self, msg: str) -> None:
+    def _update_callback(self, msg: Any) -> None:
         """Update the message count in HA, if needed."""
         self.async_update()
 
@@ -65,7 +62,6 @@ class AsteriskMailbox(Mailbox):
 
     async def async_get_media(self, msgid: str) -> bytes:
         """Return the media blob for the msgid."""
-
         data: AsteriskData = self.hass.data[ASTERISK_DOMAIN]
         client = data.client
         try:
