@@ -68,7 +68,7 @@ asterisk_mbox:
 3. Reinicia Home Assistant para cargar la integración.
 ---
 
-## 📌 Últimas Actualizaciones (v1.2.4 - [Fecha])
+## 📌 Últimas Actualizaciones (v1.2.5 - [Fecha])
 
 *   **Nuevas funcionalidades:**
     *   Se añadió la integración con la API de [Nombre del servicio].
