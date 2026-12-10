@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar con Asterisk Mailbox",
+        "description": "Introduce los datos de conexión de tu servidor asterisk_mbox_server.",
+        "data": {
+          "name": "Nombre del buzón",
+          "host": "Servidor / IP (Host)",
+          "port": "Puerto",
+          "password": "Contraseña"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Este servidor Asterisk ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Editar conexión con Asterisk Mailbox",
+        "description": "Modifica los parámetros de conexión. Se aplicarán al instante.",
+        "data": {
+          "name": "Nombre del buzón",
+          "host": "Servidor / IP (Host)",
+          "port": "Puerto",
+          "password": "Contraseña"
+        }
+      }
+    }
+  }
+}
