@@ -1,5 +1,9 @@
 """Support for Asterisk Voicemail interface."""
 
+from homeassistant.components.lovelace import CONF_ICON, CONF_TITLE, DOMAIN as LOVELACE_DOMAIN
+from homeassistant.components.lovelace.dashboard import LovelaceStorage
+from homeassistant.const import CONF_FILENAME, CONF_MODE, CONF_URL_PATH
+
 from collections.abc import Callable
 import logging
 from typing import Any, cast
