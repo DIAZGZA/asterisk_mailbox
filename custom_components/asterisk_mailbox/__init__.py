@@ -13,20 +13,10 @@ from asterisk_mbox.commands import (
 import voluptuous as vol
 
 from homeassistant.components import frontend
-from homeassistant.components.lovelace import (
-    CONF_ICON,
-    CONF_TITLE,
-    DOMAIN as LOVELACE_DOMAIN,
-)
+from homeassistant.components.lovelace import DOMAIN as LOVELACE_DOMAIN
 from homeassistant.components.lovelace.dashboard import LovelaceStorage
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    CONF_HOST,
-    CONF_MODE,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_URL_PATH,
-)
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import discovery
 import homeassistant.helpers.config_validation as cv
@@ -81,10 +71,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     url_path = "buzon-asterisk"
     dashboard_config = {
-        CONF_URL_PATH: url_path,
-        CONF_MODE: "storage",
-        CONF_TITLE: "Buzón Asterisk",
-        CONF_ICON: "mdi:voicemail",
+        "url_path": url_path,
+        "mode": "storage",
+        "title": "Buzón Asterisk",
+        "icon": "mdi:voicemail",
         "show_in_sidebar": True,
         "require_admin": False,
     }
@@ -104,7 +94,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             sidebar_title="Buzón Asterisk",
             sidebar_icon="mdi:voicemail",
             frontend_url_path=url_path,
-            config={CONF_MODE: "storage"},
+            config={"mode": "storage"},
             require_admin=False,
         )
 
