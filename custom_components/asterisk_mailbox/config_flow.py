@@ -6,9 +6,11 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import callback
 
 DOMAIN = "asterisk_mbox"
+CONF_NAME = "name"
 
 DATA_SCHEMA = vol.Schema(
     {
+        vol.Required(CONF_NAME, default="Buzón Asterisk"): str,
         vol.Required(CONF_HOST): str,
         vol.Required(CONF_PORT, default=12345): int,
         vol.Required(CONF_PASSWORD): str,
@@ -30,7 +32,7 @@ class AsteriskMboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
 
             return self.async_create_entry(
-                title=f"Asterisk ({user_input[CONF_HOST]})",
+                title=user_input[CONF_NAME],
                 data=user_input,
             )
 
@@ -47,7 +49,7 @@ class AsteriskMboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class AsteriskMboxOptionsFlow(config_entries.OptionsFlow):
-    """Permite modificar host, puerto y contraseña sin reiniciar HAOS."""
+    """Permite modificar host, puerto, contraseña y nombre sin reiniciar HAOS."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Inicializa el flujo de opciones."""
@@ -56,13 +58,15 @@ class AsteriskMboxOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         """Muestra el formulario de edición."""
         if user_input is not None:
-            # Actualiza el título de la entrada si cambió el host
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
-                title=f"Asterisk ({user_input[CONF_HOST]})",
+                title=user_input[CONF_NAME],
             )
             return self.async_create_entry(title="", data=user_input)
 
+        current_name = self.config_entry.options.get(
+            CONF_NAME, self.config_entry.title or "Buzón Asterisk"
+        )
         current_host = self.config_entry.options.get(
             CONF_HOST, self.config_entry.data.get(CONF_HOST, "")
         )
@@ -75,6 +79,7 @@ class AsteriskMboxOptionsFlow(config_entries.OptionsFlow):
 
         options_schema = vol.Schema(
             {
+                vol.Required(CONF_NAME, default=current_name): str,
                 vol.Required(CONF_HOST, default=current_host): str,
                 vol.Required(CONF_PORT, default=current_port): int,
                 vol.Required(CONF_PASSWORD, default=current_password): str,
