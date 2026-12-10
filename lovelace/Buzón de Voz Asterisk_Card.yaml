@@ -1,0 +1,21 @@
+type: markdown
+title: 📞 Buzón de Voz Asterisk
+content: >
+  {% set entidad = 'sensor.buzon_recepcion_mensajes_pendientes' %}
+  {% set total = states(entidad) | int(0) %}
+  {% set mensajes = state_attr(entidad, 'messages') or [] %}
+
+  {% if total == 0 %}
+    ✅ **No tienes mensajes nuevos** en el buzón de voz.
+  {% else %}
+    📩 Tienes **{{ total }}** mensaje(s) pendiente(s):
+    ---
+    {% for msg in mensajes %}
+    {% set info = msg.info if msg.info is defined else msg %}
+    {% set msgid = msg.id if msg.id is defined else (msg.msgid if msg.msgid is defined else info.get('msgid', '')) %}
+    * **De:** {{ info.callerid | default('Desconocido') }}
+      * 📅 **Fecha:** {{ (info.origtime | int(0)) | timestamp_custom('%d/%m/%Y %H:%M') }}
+      * ⏱️ **Duración:** {{ info.duration | default('0') }} seg.
+      * ▶️ [**Reproducir mensaje**](media-source://asterisk_mbox/{{ msgid }})
+    {% endfor %}
+  {% endif %}
