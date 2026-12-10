@@ -2,15 +2,62 @@
 
 Integración personalizada para conectar el buzón de voz de un servidor **Asterisk** con **Home Assistant**.
 
+> **Versión 2.0.2** — Migración a los estándares modernos de Home Assistant (2024.9+).
+> Se elimina la dependencia de la plataforma `mailbox` (retirada del núcleo) y se reconstruye la integración sobre `DataUpdateCoordinator`, entidades `sensor` y `media_source`.
+
 ---
 
 ## ¿Para qué sirve esta integración?
 
 Esta integración permite monitorear y gestionar los mensajes de voz almacenados en tu centralita Asterisk directamente desde Home Assistant:
 
-* **Estado del buzón:** Crea entidades que indican cuántos mensajes nuevos y guardados tienes pendientes.
-* **Notificaciones y automatizaciones:** Permite lanzar avisos al móvil, altavoces inteligentes o luces cuando llega un nuevo mensaje de voz.
-* **Reproducción y gestión:** Facilita consultar el remitente, la fecha del mensaje y escuchar las grabaciones desde tu panel de control (requiere tener configurado el servidor `asterisk_mbox_server` en tu máquina Asterisk).
+* **Estado del buzón:** sensores que indican cuántos mensajes pendientes hay y quién es el último remitente.
+* **Notificaciones y automatizaciones:** permite lanzar avisos al móvil, altavoces inteligentes o luces cuando llega un nuevo mensaje de voz.
+* **Reproducción de grabaciones:** los mensajes aparecen en **Medios > Asterisk Voicemail** y también como enlaces directos en la tarjeta del panel.
+* **Panel lateral automático:** al instalar la integración se crea el panel **Buzón Asterisk** en la barra lateral, con una tarjeta Markdown por cada buzón configurado.
+
+---
+
+## 🆕 Novedades de la versión 2.0.2
+
+### Migración a los estándares actuales de Home Assistant
+
+La plataforma `mailbox` fue **eliminada del núcleo de Home Assistant en la versión 2024.9.0**. La versión 1.x de esta integración dependía de ella, por lo que dejó de funcionar en versiones modernas de HA. La versión 2.0.2 reescribe la integración para no depender de esa plataforma:
+
+| Antes (v1.x) | Ahora (v2.0.2) |
+| :--- | :--- |
+| Entidad `mailbox.asterisk_mbox` | Sensores `sensor.<nombre>_mensajes_pendientes` y `sensor.<nombre>_ultimo_remitente` |
+| Dependencia de `homeassistant.components.mailbox` | `DataUpdateCoordinator` + entidades `sensor` + `media_source` |
+| Reproducción solo desde el panel | Reproducción desde **Medios > Asterisk Voicemail** y enlaces `media-source://` en la tarjeta |
+| Configuración solo por YAML | Configuración por UI (`config_flow`) + opciones editables en caliente |
+| Panel lateral creado manualmente | Panel lateral y tarjetas generados automáticamente |
+
+### Nombre del buzón configurable
+
+Al añadir la integración desde la UI ahora se solicita un **nombre del buzón** (por ejemplo `Buzón Recepción` o `Buzón 100`). Ese nombre se usa para:
+
+* El nombre del dispositivo en Home Assistant.
+* El `entity_id` de los sensores, que pasa a ser predecible: `sensor.buzon_recepcion_mensajes_pendientes`.
+* El título de la tarjeta generada automáticamente en el panel lateral.
+
+Esto permite que, si se añaden varios dispositivos Asterisk, cada uno tenga su propia tarjeta con un `entity_id` claro y sin colisiones.
+
+### Panel lateral y tarjetas automáticas
+
+* Al instalar la integración se registra el panel **Buzón Asterisk** en la barra lateral (modo storage, editable como cualquier dashboard).
+* Por cada buzón configurado se añade automáticamente una **tarjeta Markdown** con el contador de mensajes, el remitente, la fecha, la duración y un **enlace ▶️ Reproducir** que abre la grabación.
+* Las tarjetas se identifican con un marcador interno (`asterisk_marker`) para evitar duplicados al recargar la integración.
+* Al desinstalar una entrada de configuración, su tarjeta se elimina del panel; al eliminar la última, también se elimina el panel lateral.
+
+### Reproducción de mensajes
+
+Los mensajes de voz se exponen como fuente de medios **Asterisk Voicemail**. Desde **Medios** en la barra lateral se puede:
+
+* Explorar la lista de mensajes.
+* Reproducirlos directamente en el navegador.
+* Enviarlos a un `media_player` (altavoz, TV, etc.) mediante el servicio `media_player.play_media` con `media_content_id: media-source://asterisk_mbox/<msgid>`.
+
+Además, la tarjeta generada incluye un enlace **▶️ Reproducir** por cada mensaje que abre directamente la grabación.
 
 ---
 
@@ -29,107 +76,6 @@ Esta integración permite monitorear y gestionar los mensajes de voz almacenados
 
 1. Descarga este repositorio haciendo clic en **Code** > **Download ZIP** y descomprime el archivo.
 2. Accede a la carpeta de configuración de tu Home Assistant (`/config` o `/homeassistant`) mediante Samba, SSH, File Editor o Studio Code Server.
-3. Copia la carpeta `asterisk_mailbox` (situada dentro de `custom_components/`) en la ruta `/config/custom_components/` de tu instalación, de modo que quede así:
+3. Copia la carpeta `asterisk_mbox` (situada dentro de `custom_components/`) en la ruta `/config/custom_components/` de tu instalación, de modo que quede así:
    ```text
-   /config/custom_components/asterisk_mailbox/
-   ```
-4. **Reinicia Home Assistant** desde **Ajustes** > **Sistema** > **Reiniciar**.
-
----
-
-## Configuración
-
-Esta integración se configura mediante código YAML en tu archivo `configuration.yaml`.
-
-### 1. Requisitos previos en Asterisk
-Para que Home Assistant pueda comunicarse con Asterisk, debes tener instalado y ejecutándose el demonio **`asterisk_mbox_server`** en tu servidor Asterisk, apuntando al directorio de tu buzón de voz (por ejemplo, `/var/spool/asterisk/voicemail/default/100`).
-
-### 2. Añadir configuración en `configuration.yaml`
-Abre tu archivo `configuration.yaml` y añade las siguientes líneas adaptadas a tu servidor:
-
-```yaml
-asterisk_mbox:
-  host: 192.168.1.100
-  port: 12345
-  password: TU_CONTRASEÑA_SEGURA
-```
-
-
-## Lovelace
-
-  1. - Tarjeta Markdown lista para pegar en tu panel Buzón Asterisk (pulsando el icono del lápiz arriba a la derecha > Añadir tarjeta > Manual / Markdown)
-
-    ---
-
-## Tarjetas para Lovelace (Dashboard)
-
-Al instalar la integración se crea automáticamente el panel lateral **Buzón Asterisk**. Puedes pulsar el icono del **lápiz** (arriba a la derecha) > **Añadir tarjeta** > **Manual** y pegar cualquiera de estos ejemplos:
-
-### 1. Tarjeta detallada (contador + lista de mensajes)
-
-Muestra el número total de mensajes pendientes junto con el remitente, la fecha y la duración de cada grabación:
-
-```yaml
-type: markdown
-title: 📞 Buzón de Voz Asterisk
-content: >
-  {% set total = states('mailbox.asterisk_mbox') | int(0) %}
-  {% set mensajes = state_attr('mailbox.asterisk_mbox', 'messages') or [] %}
-
-  {% if total == 0 %}
-    ✅ **No tienes mensajes nuevos** en el buzón de voz.
-  {% else %}
-    📩 Tienes **{{ total }} mensaje(s)** pendiente(s):
-    ---
-    {% for msg in mensajes %}
-    {% set info = msg.info if msg.info is defined else msg %}
-    * **De:** {{ info.callerid | default('Desconocido') }}
-      * 📅 **Fecha:** {{ (info.origtime | int(0)) | timestamp_custom('%d/%m/%Y %H:%M') }}
-      * ⏱️ **Duración:** {{ info.duration | default('0') }} seg.
-    {% endfor %}
-  {% endif %}
-```
-
-### 2. Tarjeta compacta (solo contador)
-
-Si prefieres un indicador visual sencillo de tipo mosaico:
-
-```yaml
-type: tile
-entity: mailbox.asterisk_mbox
-name: Mensajes de Voz
-icon: mdi:voicemail
-color: amber
-```
-
-       
-### Descripción de los parámetros
-
-| Parámetro | Obligatorio | Descripción |
-| :--- | :---: | :--- |
-| **`host`** | Sí | Dirección IP o nombre de host del servidor donde corre `asterisk_mbox_server`. |
-| **`port`** | Sí | Puerto TCP en el que escucha el servicio `asterisk_mbox_server` (por defecto suele ser `12345`). |
-| **`password`** | Sí | Contraseña configurada en el servidor `asterisk_mbox_server` para autenticar la conexión. |
-
-### 3. Aplicar cambios
-1. Guarda el archivo `configuration.yaml`.
-2. Ve a **Herramientas para desarrolladores** > **YAML** y pulsa en **Verificar configuración** para asegurarte de que no hay errores de sintaxis.
-3. Reinicia Home Assistant para cargar la integración.
----
-
-## 📌 Últimas Actualizaciones (v2.0.1 - [Fecha])
-
-*   **Nuevas funcionalidades:**
-    *   Se añadió la integración con la API de [Nombre del servicio].
-    *   Nuevo panel de usuario para la gestión de perfiles.
-*   **Mejoras y optimizaciones:**
-    *   Reducción en un 30% del tiempo de carga en la base de datos.
-    *   Refactorización del módulo de autenticación.
-*   **Corrección de errores (Bugfixes):**
-    *   Solucionado el error que impedía cerrar sesión en navegadores móviles.
-    *   Corregido fallo de visualización en el botón de "Enviar".
-
-
-## Reconocimientos
-
-* Basado en el repositorio original de [@doucga](https://github.com/doucga/asterisk_mailbox) y en la integración heredada de Asterisk Voicemail para Home Assistant.
+   /config/custom_components/asterisk_mbox/
