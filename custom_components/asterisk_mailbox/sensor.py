@@ -5,14 +5,13 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .const import CONF_NAME, DEFAULT_PORT, DOMAIN
+from .const import CONF_NAME, DOMAIN
 from .coordinator import AsteriskCoordinator
 
 
@@ -24,13 +23,11 @@ async def async_setup_entry(
     """Set up sensors from config entry."""
     coordinator: AsteriskCoordinator = hass.data[DOMAIN][entry.entry_id]
     name = entry.options.get(CONF_NAME, entry.title or "Buzón Asterisk")
-    host = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
-    port = entry.options.get(CONF_PORT, entry.data.get(CONF_PORT, DEFAULT_PORT))
 
     async_add_entities(
         [
-            AsteriskMessageCountSensor(coordinator, entry, name, host, port),
-            AsteriskLastCallerSensor(coordinator, entry, name, host, port),
+            AsteriskMessageCountSensor(coordinator, entry, name),
+            AsteriskLastCallerSensor(coordinator, entry, name),
         ]
     )
 
@@ -45,8 +42,6 @@ class AsteriskBaseSensor(CoordinatorEntity[AsteriskCoordinator], SensorEntity):
         coordinator: AsteriskCoordinator,
         entry: ConfigEntry,
         name: str,
-        host: str,
-        port: int,
     ) -> None:
         super().__init__(coordinator)
         self._attr_device_info = DeviceInfo(
@@ -64,13 +59,10 @@ class AsteriskMessageCountSensor(AsteriskBaseSensor):
     _attr_icon = "mdi:voicemail"
     _attr_native_unit_of_measurement = "mensajes"
 
-    def __init__(self, coordinator, entry, name, host, port):
-        super().__init__(coordinator, entry, name, host, port)
+    def __init__(self, coordinator, entry, name):
+        super().__init__(coordinator, entry, name)
         self._attr_unique_id = f"{entry.entry_id}_message_count"
-        # Forzar entity_id predecible basado en el nombre del buzón
-        self._attr_suggested_object_id = (
-            f"{slugify(name)}_mensajes_pendientes"
-        )
+        self._attr_suggested_object_id = f"{slugify(name)}_mensajes_pendientes"
 
     @property
     def native_value(self) -> int:
@@ -87,8 +79,8 @@ class AsteriskLastCallerSensor(AsteriskBaseSensor):
     _attr_name = "Último remitente"
     _attr_icon = "mdi:phone-incoming"
 
-    def __init__(self, coordinator, entry, name, host, port):
-        super().__init__(coordinator, entry, name, host, port)
+    def __init__(self, coordinator, entry, name):
+        super().__init__(coordinator, entry, name)
         self._attr_unique_id = f"{entry.entry_id}_last_caller"
         self._attr_suggested_object_id = f"{slugify(name)}_ultimo_remitente"
 

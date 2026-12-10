@@ -1,6 +1,7 @@
 """Media source for Asterisk Mailbox voicemail messages."""
 from __future__ import annotations
 
+import base64
 import logging
 from functools import partial
 from typing import Any
@@ -49,10 +50,6 @@ class AsteriskMediaSource(MediaSource):
         except ServerError as err:
             raise Unresolvable(f"Failed to fetch voicemail: {err}") from err
 
-        # 将 mp3 bytes 临时保存为可访问文件，或直接返回 data URI
-        # 这里使用 data URI，简单且无需额外 HTTP 路径
-        import base64
-
         b64 = base64.b64encode(data).decode()
         return PlayMedia(
             url=f"data:audio/mpeg;base64,{b64}",
@@ -68,8 +65,13 @@ class AsteriskMediaSource(MediaSource):
         messages = coordinator.data or []
         children = []
         for msg in messages:
-            msgid = msg.get("id") or msg.get("msgid") or str(msg.get("info", {}).get("origtime", ""))
             info = msg.get("info", msg)
+            msgid = (
+                msg.get("id")
+                or msg.get("msgid")
+                or info.get("msgid")
+                or str(info.get("origtime", ""))
+            )
             caller = info.get("callerid", "Desconocido")
             duration = info.get("duration", 0)
             children.append(

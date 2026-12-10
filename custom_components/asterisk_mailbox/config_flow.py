@@ -5,14 +5,13 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import callback
 
-DOMAIN = "asterisk_mbox"
-CONF_NAME = "name"
+from .const import CONF_NAME, DEFAULT_PORT, DOMAIN
 
 DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_NAME, default="Buzón Asterisk"): str,
         vol.Required(CONF_HOST): str,
-        vol.Required(CONF_PORT, default=12345): int,
+        vol.Required(CONF_PORT, default=DEFAULT_PORT): int,
         vol.Required(CONF_PASSWORD): str,
     }
 )
@@ -71,7 +70,7 @@ class AsteriskMboxOptionsFlow(config_entries.OptionsFlow):
             CONF_HOST, self.config_entry.data.get(CONF_HOST, "")
         )
         current_port = self.config_entry.options.get(
-            CONF_PORT, self.config_entry.data.get(CONF_PORT, 12345)
+            CONF_PORT, self.config_entry.data.get(CONF_PORT, DEFAULT_PORT)
         )
         current_password = self.config_entry.options.get(
             CONF_PASSWORD, self.config_entry.data.get(CONF_PASSWORD, "")

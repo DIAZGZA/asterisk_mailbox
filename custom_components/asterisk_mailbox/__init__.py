@@ -164,8 +164,13 @@ async def _async_ensure_dashboard_card(
             f"{{% set mensajes = state_attr('{entity_id}', 'messages') or [] %}}\n"
             "{% if total == 0 %}✅ Sin mensajes nuevos.\n"
             "{% else %}📩 **{{ total }}** mensaje(s):\n"
-            "{% for msg in mensajes %}{% set info = msg.info if msg.info is defined else msg %}"
-            "* {{ info.callerid | default('Desconocido') }} — {{ (info.origtime | int(0)) | timestamp_custom('%d/%m %H:%M') }}\n"
+            "{% for msg in mensajes %}"
+            "{% set info = msg.info if msg.info is defined else msg %}"
+            "{% set msgid = msg.id if msg.id is defined else (msg.msgid if msg.msgid is defined else info.get('msgid', '')) %}"
+            "* **{{ info.callerid | default('Desconocido') }}** — "
+            "{{ (info.origtime | int(0)) | timestamp_custom('%d/%m %H:%M') }} — "
+            "{{ info.duration | default('0') }}s — "
+            "[▶️ Reproducir](media-source://asterisk_mbox/{{ msgid }})\n"
             "{% endfor %}{% endif %}"
         ),
         "asterisk_marker": marker,

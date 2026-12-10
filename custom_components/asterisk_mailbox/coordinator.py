@@ -55,7 +55,6 @@ class AsteriskCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
             self._messages = sorted(
                 msg, key=lambda item: item["info"]["origtime"], reverse=True
             )
-            # 从线程安全地触发 Coordinator 更新
             self.hass.loop.call_soon_threadsafe(
                 self.async_set_updated_data, self._messages
             )
