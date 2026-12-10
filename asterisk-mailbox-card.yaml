@@ -1,0 +1,4 @@
+type: custom:asterisk-mailbox-card
+entity: sensor.buzon_recepcion_mensajes_pendientes
+title: 📞 Buzón Recepción
+media_player: media_player.salon   # opcional
