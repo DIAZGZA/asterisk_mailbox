@@ -117,7 +117,7 @@ color: amber
 3. Reinicia Home Assistant para cargar la integración.
 ---
 
-## 📌 Últimas Actualizaciones (v2.0.0 - [Fecha])
+## 📌 Últimas Actualizaciones (v2.0.1 - [Fecha])
 
 *   **Nuevas funcionalidades:**
     *   Se añadió la integración con la API de [Nombre del servicio].
