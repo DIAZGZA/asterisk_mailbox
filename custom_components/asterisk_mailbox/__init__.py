@@ -26,6 +26,7 @@ from homeassistant.helpers.typing import ConfigType
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "asterisk_mbox"
+PLATFORMS = ["sensor"]
 
 SIGNAL_DISCOVER_PLATFORM = "asterisk_mbox.discover_platform"
 SIGNAL_MESSAGE_REQUEST = "asterisk_mbox.message_request"
