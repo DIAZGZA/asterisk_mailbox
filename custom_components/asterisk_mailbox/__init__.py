@@ -1,6 +1,7 @@
 """The Asterisk Mailbox integration."""
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -84,7 +85,6 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
     if hass.data.get(FRONTEND_REGISTERED_KEY):
         return
 
-    # 1. Registrar la ruta estática que apunta al directorio www de la integración
     local_path = Path(__file__).parent / "www"
     if not local_path.is_dir():
         _LOGGER.warning(
@@ -101,14 +101,20 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         _LOGGER.warning("No se pudo registrar la ruta estática: %s", err)
         return
 
-    card_url = f"{FRONTEND_URL_BASE}/{CARD_FILENAME}"
+    # Leer versión del manifest para cache-busting
+    manifest_path = Path(__file__).parent / "manifest.json"
+    try:
+        with open(manifest_path, encoding="utf-8") as f:
+            version = json.load(f).get("version", "0")
+    except Exception:  # noqa: BLE001
+        version = "0"
 
-    # 2. Intentar escribir en los recursos de Lovelace (modo storage)
+    card_url = f"{FRONTEND_URL_BASE}/{CARD_FILENAME}?v={version}"
+
     lovelace = hass.data.get(LOVELACE_DOMAIN)
     resources = getattr(lovelace, "resources", None) if lovelace else None
 
     if resources is not None and hasattr(resources, "async_create_item"):
-        # Si los recursos aún no están cargados, reintentar en 5 segundos
         if not getattr(resources, "loaded", True):
             async_call_later(
                 hass,
@@ -120,6 +126,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
             return
 
         try:
+            # Buscar por prefijo sin la query para detectar versiones antiguas
             existing = [
                 item
                 for item in resources.async_items()
@@ -132,6 +139,17 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
                 _LOGGER.debug(
                     "Recurso de tarjeta Asterisk Mailbox registrado en Lovelace"
                 )
+            else:
+                # Si ya existe pero con otra versión, actualizarla
+                for item in existing:
+                    if item.get("url") != card_url:
+                        await resources.async_update_item(
+                            item["id"],
+                            {"url": card_url, "res_type": "module"},
+                        )
+                        _LOGGER.debug(
+                            "Recurso de tarjeta actualizado a %s", card_url
+                        )
             hass.data[FRONTEND_REGISTERED_KEY] = True
             return
         except Exception as err:  # noqa: BLE001
@@ -139,8 +157,6 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
                 "No se pudo registrar el recurso de Lovelace: %s", err
             )
 
-    # 3. Alternativa: si Lovelace no está en modo storage o falla,
-    #    cargar la tarjeta globalmente con add_extra_js_url
     try:
         add_extra_js_url(hass, card_url)
         hass.data[FRONTEND_REGISTERED_KEY] = True
@@ -242,13 +258,34 @@ async def _async_ensure_dashboard_card(
 
     entity_id = _build_entity_id(name)
 
-    # Tarjeta personalizada JS (si está disponible) o fallback a Markdown
-    nueva_tarjeta = {
-        "type": "custom:asterisk-mailbox-card",
-        "entity": entity_id,
-        "title": f"📞 {name} ({host}:{port})",
-        "asterisk_marker": marker,
-    }
+    # Tarjeta personalizada JS si el frontend está registrado, si no, fallback Markdown
+    if hass.data.get(FRONTEND_REGISTERED_KEY):
+        nueva_tarjeta = {
+            "type": "custom:asterisk-mailbox-card",
+            "entity": entity_id,
+            "title": f"📞 {name} ({host}:{port})",
+            "asterisk_marker": marker,
+        }
+    else:
+        nueva_tarjeta = {
+            "type": "markdown",
+            "title": f"📞 {name} ({host}:{port})",
+            "content": (
+                f"{{% set total = states('{entity_id}') | int(0) %}}\n"
+                f"{{% set mensajes = state_attr('{entity_id}', 'messages') or [] %}}\n"
+                "{% if total == 0 %}✅ Sin mensajes nuevos.\n"
+                "{% else %}📩 **{{ total }}** mensaje(s):\n"
+                "{% for msg in mensajes %}"
+                "{% set info = msg.info if msg.info is defined else msg %}"
+                "{% set msgid = msg.id if msg.id is defined else (msg.msgid if msg.msgid is defined else info.get('msgid', '')) %}"
+                "* **{{ info.callerid | default('Desconocido') }}** — "
+                "{{ (info.origtime | int(0)) | timestamp_custom('%d/%m %H:%M') }} — "
+                "{{ info.duration | default('0') }}s — "
+                "[▶️ Reproducir](media-source://asterisk_mbox/{{ msgid }})\n"
+                "{% endfor %}{% endif %}"
+            ),
+            "asterisk_marker": marker,
+        }
 
     cards.append(nueva_tarjeta)
 
