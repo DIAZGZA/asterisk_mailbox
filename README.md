@@ -54,6 +54,55 @@ asterisk_mbox:
   password: TU_CONTRASEÑA_SEGURA
 ```
 
+
+## Lovelace
+
+  1. - Tarjeta Markdown lista para pegar en tu panel Buzón Asterisk (pulsando el icono del lápiz arriba a la derecha > Añadir tarjeta > Manual / Markdown)
+
+    ---
+
+## Tarjetas para Lovelace (Dashboard)
+
+Al instalar la integración se crea automáticamente el panel lateral **Buzón Asterisk**. Puedes pulsar el icono del **lápiz** (arriba a la derecha) > **Añadir tarjeta** > **Manual** y pegar cualquiera de estos ejemplos:
+
+### 1. Tarjeta detallada (contador + lista de mensajes)
+
+Muestra el número total de mensajes pendientes junto con el remitente, la fecha y la duración de cada grabación:
+
+```yaml
+type: markdown
+title: 📞 Buzón de Voz Asterisk
+content: >
+  {% set total = states('mailbox.asterisk_mbox') | int(0) %}
+  {% set mensajes = state_attr('mailbox.asterisk_mbox', 'messages') or [] %}
+
+  {% if total == 0 %}
+    ✅ **No tienes mensajes nuevos** en el buzón de voz.
+  {% else %}
+    📩 Tienes **{{ total }} mensaje(s)** pendiente(s):
+    ---
+    {% for msg in mensajes %}
+    {% set info = msg.info if msg.info is defined else msg %}
+    * **De:** {{ info.callerid | default('Desconocido') }}
+      * 📅 **Fecha:** {{ (info.origtime | int(0)) | timestamp_custom('%d/%m/%Y %H:%M') }}
+      * ⏱️ **Duración:** {{ info.duration | default('0') }} seg.
+    {% endfor %}
+  {% endif %}
+```
+
+### 2. Tarjeta compacta (solo contador)
+
+Si prefieres un indicador visual sencillo de tipo mosaico:
+
+```yaml
+type: tile
+entity: mailbox.asterisk_mbox
+name: Mensajes de Voz
+icon: mdi:voicemail
+color: amber
+```
+
+       
 ### Descripción de los parámetros
 
 | Parámetro | Obligatorio | Descripción |
