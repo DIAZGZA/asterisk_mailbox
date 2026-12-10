@@ -96,6 +96,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[LOVELACE_DOMAIN].dashboards[url_path] = LovelaceStorage(
             hass, dashboard_config
         )
+
+    if url_path not in hass.data.get("frontend_panels", {}):
         frontend.async_register_built_in_panel(
             hass,
             component_name="lovelace",
@@ -118,7 +120,8 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry cleanly without requiring a restart."""
     url_path = "buzon-asterisk"
-    frontend.async_remove_panel(hass, url_path)
+    if url_path in hass.data.get("frontend_panels", {}):
+        frontend.async_remove_panel(hass, url_path)
     if LOVELACE_DOMAIN in hass.data:
         hass.data[LOVELACE_DOMAIN].dashboards.pop(url_path, None)
 
