@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from homeassistant.components import frontend
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.lovelace import DOMAIN as LOVELACE_DOMAIN
 from homeassistant.components.lovelace.dashboard import LovelaceStorage
 from homeassistant.config_entries import ConfigEntry
@@ -20,6 +23,9 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 DASHBOARD_URL_PATH = "buzon-asterisk"
+FRONTEND_URL_BASE = "/asterisk_mbox_static"
+CARD_FILENAME = "asterisk-mailbox-card.js"
+FRONTEND_REGISTERED_KEY = f"{DOMAIN}_frontend_registered"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -37,6 +43,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     _async_register_dashboard(hass)
+    await _async_register_frontend(hass)
 
     async def _delayed_card(_now):
         await _async_ensure_dashboard_card(hass, entry, name, host, port)
@@ -66,6 +73,84 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload when options change."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+# ---------------------------------------------------------------------------
+# Registro del frontend (tarjeta JS)
+# ---------------------------------------------------------------------------
+
+async def _async_register_frontend(hass: HomeAssistant) -> None:
+    """Registrar la ruta estática y el recurso de Lovelace (solo una vez)."""
+    if hass.data.get(FRONTEND_REGISTERED_KEY):
+        return
+
+    # 1. Registrar la ruta estática que apunta al directorio www de la integración
+    local_path = Path(__file__).parent / "www"
+    if not local_path.is_dir():
+        _LOGGER.warning(
+            "No se encontró el directorio www de Asterisk Mailbox, "
+            "omitiremos el registro de la tarjeta personalizada"
+        )
+        return
+
+    try:
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(FRONTEND_URL_BASE, str(local_path), False)]
+        )
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("No se pudo registrar la ruta estática: %s", err)
+        return
+
+    card_url = f"{FRONTEND_URL_BASE}/{CARD_FILENAME}"
+
+    # 2. Intentar escribir en los recursos de Lovelace (modo storage)
+    lovelace = hass.data.get(LOVELACE_DOMAIN)
+    resources = getattr(lovelace, "resources", None) if lovelace else None
+
+    if resources is not None and hasattr(resources, "async_create_item"):
+        # Si los recursos aún no están cargados, reintentar en 5 segundos
+        if not getattr(resources, "loaded", True):
+            async_call_later(
+                hass,
+                5,
+                lambda _now: hass.async_create_task(
+                    _async_register_frontend(hass)
+                ),
+            )
+            return
+
+        try:
+            existing = [
+                item
+                for item in resources.async_items()
+                if item.get("url", "").startswith(FRONTEND_URL_BASE)
+            ]
+            if not existing:
+                await resources.async_create_item(
+                    {"url": card_url, "res_type": "module"}
+                )
+                _LOGGER.debug(
+                    "Recurso de tarjeta Asterisk Mailbox registrado en Lovelace"
+                )
+            hass.data[FRONTEND_REGISTERED_KEY] = True
+            return
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "No se pudo registrar el recurso de Lovelace: %s", err
+            )
+
+    # 3. Alternativa: si Lovelace no está en modo storage o falla,
+    #    cargar la tarjeta globalmente con add_extra_js_url
+    try:
+        add_extra_js_url(hass, card_url)
+        hass.data[FRONTEND_REGISTERED_KEY] = True
+        _LOGGER.debug(
+            "Tarjeta Asterisk Mailbox cargada vía add_extra_js_url"
+        )
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning(
+            "No se pudo cargar la tarjeta vía add_extra_js_url: %s", err
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -156,25 +241,15 @@ async def _async_ensure_dashboard_card(
         return
 
     entity_id = _build_entity_id(name)
+
+    # Tarjeta personalizada JS (si está disponible) o fallback a Markdown
     nueva_tarjeta = {
-        "type": "markdown",
+        "type": "custom:asterisk-mailbox-card",
+        "entity": entity_id,
         "title": f"📞 {name} ({host}:{port})",
-        "content": (
-            f"{{% set total = states('{entity_id}') | int(0) %}}\n"
-            f"{{% set mensajes = state_attr('{entity_id}', 'messages') or [] %}}\n"
-            "{% if total == 0 %}✅ Sin mensajes nuevos.\n"
-            "{% else %}📩 **{{ total }}** mensaje(s):\n"
-            "{% for msg in mensajes %}"
-            "{% set info = msg.info if msg.info is defined else msg %}"
-            "{% set msgid = msg.id if msg.id is defined else (msg.msgid if msg.msgid is defined else info.get('msgid', '')) %}"
-            "* **{{ info.callerid | default('Desconocido') }}** — "
-            "{{ (info.origtime | int(0)) | timestamp_custom('%d/%m %H:%M') }} — "
-            "{{ info.duration | default('0') }}s — "
-            "[▶️ Reproducir](media-source://asterisk_mbox/{{ msgid }})\n"
-            "{% endfor %}{% endif %}"
-        ),
         "asterisk_marker": marker,
     }
+
     cards.append(nueva_tarjeta)
 
     try:
@@ -203,7 +278,8 @@ async def _async_remove_dashboard_card(hass: HomeAssistant, entry: ConfigEntry) 
     for view in config.get("views", []):
         cards = view.get("cards", [])
         new_cards = [
-            c for c in cards
+            c
+            for c in cards
             if not (isinstance(c, dict) and c.get("asterisk_marker") == marker)
         ]
         if len(new_cards) != len(cards):
