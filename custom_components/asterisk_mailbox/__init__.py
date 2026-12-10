@@ -71,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     url_path = "buzon-asterisk"
     dashboard_config = {
+        "id": "buzon_asterisk",
         "url_path": url_path,
         "mode": "storage",
         "title": "Buzón Asterisk",
