@@ -1,5 +1,4 @@
-"""Sensor platform for Asterisk Voicemail."""
-
+"""Sensor platform for Asterisk Mailbox."""
 from __future__ import annotations
 
 from typing import Any
@@ -7,12 +6,13 @@ from typing import Any
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import DOMAIN, SIGNAL_MESSAGE_UPDATE, AsteriskData
+from .const import DEFAULT_PORT, DOMAIN
+from .coordinator import AsteriskCoordinator
 
 
 async def async_setup_entry(
@@ -20,110 +20,74 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Asterisk Voicemail sensors from a config entry."""
-    data: AsteriskData = hass.data[DOMAIN]
-    host: str = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
-    port: int = entry.options.get(CONF_PORT, entry.data[CONF_PORT])
+    """Set up sensors from config entry."""
+    coordinator: AsteriskCoordinator = hass.data[DOMAIN][entry.entry_id]
+    host = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
+    port = entry.options.get(CONF_PORT, entry.data.get(CONF_PORT, DEFAULT_PORT))
 
     async_add_entities(
         [
-            AsteriskUnreadMessagesSensor(data, entry, host, port),
-            AsteriskLastCallerSensor(data, entry, host, port),
-        ],
-        update_before_add=True,
+            AsteriskMessageCountSensor(coordinator, entry, host, port),
+            AsteriskLastCallerSensor(coordinator, entry, host, port),
+        ]
     )
 
 
-class AsteriskBaseSensor(SensorEntity):
-    """Base sensor for Asterisk Voicemail device."""
+class AsteriskBaseSensor(CoordinatorEntity[AsteriskCoordinator], SensorEntity):
+    """Base sensor with device info."""
 
     _attr_has_entity_name = True
 
     def __init__(
         self,
-        data: AsteriskData,
+        coordinator: AsteriskCoordinator,
         entry: ConfigEntry,
         host: str,
         port: int,
     ) -> None:
-        """Initialize the sensor."""
-        self._data = data
+        super().__init__(coordinator)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{host}:{port}")},
             name=f"Asterisk Buzón ({host}:{port})",
-            manufacturer="Asterisk / IssabelPBX",
-            model="Asterisk Mailbox Server",
+            manufacturer="Asterisk",
+            model="Voicemail",
         )
 
-    async def async_added_to_hass(self) -> None:
-        """Register dispatcher callbacks when added to hass."""
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass, SIGNAL_MESSAGE_UPDATE, self._handle_update
-            )
-        )
 
-    @callback
-    def _handle_update(self, messages: list[dict[str, Any]]) -> None:
-        """Update sensor state when message list changes."""
-        self.async_write_ha_state()
-
-
-class AsteriskUnreadMessagesSensor(AsteriskBaseSensor):
-    """Sensor showing the total number of voicemail messages."""
+class AsteriskMessageCountSensor(AsteriskBaseSensor):
+    """Number of voicemail messages."""
 
     _attr_name = "Mensajes pendientes"
     _attr_icon = "mdi:voicemail"
     _attr_native_unit_of_measurement = "mensajes"
 
-    def __init__(
-        self,
-        data: AsteriskData,
-        entry: ConfigEntry,
-        host: str,
-        port: int,
-    ) -> None:
-        """Initialize unread messages sensor."""
-        super().__init__(data, entry, host, port)
-        self._attr_unique_id = f"{entry.entry_id}_unread_messages"
+    def __init__(self, coordinator, entry, host, port):
+        super().__init__(coordinator, entry, host, port)
+        self._attr_unique_id = f"{entry.entry_id}_message_count"
 
     @property
     def native_value(self) -> int:
-        """Return the number of messages."""
-        if not isinstance(self._data.messages, list):
-            return 0
-        return len(self._data.messages)
+        return len(self.coordinator.data or [])
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the list of messages as attribute for Lovelace cards."""
-        if not isinstance(self._data.messages, list):
-            return {"messages": []}
-        return {"messages": self._data.messages}
+        return {"messages": self.coordinator.data or []}
 
 
 class AsteriskLastCallerSensor(AsteriskBaseSensor):
-    """Sensor showing the caller ID of the most recent voicemail."""
+    """Last caller ID."""
 
     _attr_name = "Último remitente"
     _attr_icon = "mdi:phone-incoming"
 
-    def __init__(
-        self,
-        data: AsteriskData,
-        entry: ConfigEntry,
-        host: str,
-        port: int,
-    ) -> None:
-        """Initialize last caller sensor."""
-        super().__init__(data, entry, host, port)
+    def __init__(self, coordinator, entry, host, port):
+        super().__init__(coordinator, entry, host, port)
         self._attr_unique_id = f"{entry.entry_id}_last_caller"
 
     @property
     def native_value(self) -> str:
-        """Return the caller ID of the newest message."""
-        if not isinstance(self._data.messages, list) or len(self._data.messages) == 0:
+        messages = self.coordinator.data or []
+        if not messages:
             return "Sin mensajes"
-        newest = self._data.messages[0]
-        info = newest.get("info", newest)
+        info = messages[0].get("info", messages[0])
         return str(info.get("callerid", "Desconocido"))
