@@ -1,9 +1,5 @@
 """Support for Asterisk Voicemail interface."""
 
-from homeassistant.components.lovelace import CONF_ICON, CONF_TITLE, DOMAIN as LOVELACE_DOMAIN
-from homeassistant.components.lovelace.dashboard import LovelaceStorage
-from homeassistant.const import CONF_FILENAME, CONF_MODE, CONF_URL_PATH
-
 from collections.abc import Callable
 import logging
 from typing import Any, cast
@@ -17,8 +13,20 @@ from asterisk_mbox.commands import (
 import voluptuous as vol
 
 from homeassistant.components import frontend
+from homeassistant.components.lovelace import (
+    CONF_ICON,
+    CONF_TITLE,
+    DOMAIN as LOVELACE_DOMAIN,
+)
+from homeassistant.components.lovelace.dashboard import LovelaceStorage
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
+from homeassistant.const import (
+    CONF_HOST,
+    CONF_MODE,
+    CONF_PASSWORD,
+    CONF_PORT,
+    CONF_URL_PATH,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import discovery
 import homeassistant.helpers.config_validation as cv
@@ -71,15 +79,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         AsteriskData, hass, host, port, password, {}
     )
 
-    frontend.async_register_built_in_panel(
-        hass,
-        component_name="lovelace",
-        sidebar_title="Buzón Asterisk",
-        sidebar_icon="mdi:voicemail",
-        frontend_url_path="buzon-asterisk",
-        config={"mode": "storage"},
-        require_admin=False,
-    )
+    url_path = "buzon-asterisk"
+    dashboard_config = {
+        CONF_URL_PATH: url_path,
+        CONF_MODE: "storage",
+        CONF_TITLE: "Buzón Asterisk",
+        CONF_ICON: "mdi:voicemail",
+        "show_in_sidebar": True,
+        "require_admin": False,
+    }
+
+    if (
+        LOVELACE_DOMAIN in hass.data
+        and url_path not in hass.data[LOVELACE_DOMAIN].dashboards
+    ):
+        hass.data[LOVELACE_DOMAIN].dashboards[url_path] = LovelaceStorage(
+            hass, dashboard_config
+        )
+        frontend.async_register_built_in_panel(
+            hass,
+            component_name="lovelace",
+            sidebar_title="Buzón Asterisk",
+            sidebar_icon="mdi:voicemail",
+            frontend_url_path=url_path,
+            config={CONF_MODE: "storage"},
+            require_admin=False,
+        )
 
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
@@ -92,7 +117,10 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry cleanly without requiring a restart."""
-    frontend.async_remove_panel(hass, "buzon-asterisk")
+    url_path = "buzon-asterisk"
+    frontend.async_remove_panel(hass, url_path)
+    if LOVELACE_DOMAIN in hass.data:
+        hass.data[LOVELACE_DOMAIN].dashboards.pop(url_path, None)
 
     data: AsteriskData | None = hass.data.pop(DOMAIN, None)
     if data is not None:
